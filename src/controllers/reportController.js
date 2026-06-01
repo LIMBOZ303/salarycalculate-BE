@@ -31,7 +31,17 @@ const getDashboard = async (req, res, next) => {
 
     const payrollMatch = { month: m, year: y };
     if (branchFilter.branchId) payrollMatch.branchId = branchFilter.branchId;
-    const payrollAgg = await Payroll.aggregate([{ $match: payrollMatch }, { $group: { _id: null, total: { $sum: '$finalSalary' } } }]);
+    const payrollAgg = await Payroll.aggregate([
+      { $match: payrollMatch },
+      {
+        $group: {
+          _id: null,
+          total: {
+            $sum: { $ifNull: ['$payableAmount', { $ifNull: ['$finalSalary', 0] }] },
+          },
+        },
+      },
+    ]);
     const totalPayroll = payrollAgg[0]?.total || 0;
 
     const attMatch = { date: { $gte: startDate, $lte: endDate } };
@@ -67,7 +77,20 @@ const getMonthlyReport = async (req, res, next) => {
 
     const payrollMatch = { month: m, year: y };
     if (branchId) payrollMatch.branchId = mongoose.Types.ObjectId.createFromHexString(branchId);
-    const payByBranch = await Payroll.aggregate([{ $match: payrollMatch }, { $group: { _id: '$branchId', totalSalary: { $sum: '$finalSalary' }, count: { $sum: 1 } } }, { $lookup: { from: 'branches', localField: '_id', foreignField: '_id', as: 'branch' } }, { $unwind: { path: '$branch', preserveNullAndEmptyArrays: true } }]);
+    const payByBranch = await Payroll.aggregate([
+      { $match: payrollMatch },
+      {
+        $group: {
+          _id: '$branchId',
+          totalSalary: {
+            $sum: { $ifNull: ['$payableAmount', { $ifNull: ['$finalSalary', 0] }] },
+          },
+          count: { $sum: 1 },
+        },
+      },
+      { $lookup: { from: 'branches', localField: '_id', foreignField: '_id', as: 'branch' } },
+      { $unwind: { path: '$branch', preserveNullAndEmptyArrays: true } },
+    ]);
 
     return successResponse(res, { period: { month: m, year: y }, revenue: revByBranch, payroll: payByBranch });
   } catch (error) { next(error); }

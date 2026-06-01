@@ -13,6 +13,7 @@
     "seed:shift": "node seeds/shiftSeed.js",
     "test:phase3": "node scripts/testPhase3AttendanceFlow.js",
     "test:phase4": "node scripts/testPhase4RevenueFlow.js",
+    "test:phase5": "node scripts/testPhase5PayrollFlow.js",
     "fix:revenue-date-keys": "node scripts/fixRevenueDateKeys.js"
   },
   "keywords": ["hr", "attendance", "payroll", "revenue", "multi-branch"],

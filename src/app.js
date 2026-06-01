@@ -12,7 +12,8 @@ import branchRoutes from './routes/branchRoutes.js';
 import shiftRoutes from './routes/shiftRoutes.js';
 import attendanceRoutes from './routes/attendanceRoutes.js';
 import revenueRoutes from './routes/revenueRoutes.js';
-import payrollRoutes from './routes/payroll.js';
+import payrollRoutes from './routes/payrollRoutes.js';
+import payrollAdjustmentRoutes from './routes/payrollAdjustmentRoutes.js';
 import reportRoutes from './routes/report.js';
 import auditLogRoutes from './routes/auditLog.js';
 
@@ -62,7 +63,9 @@ app.use('/api/shifts', shiftRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/revenues', revenueRoutes);
 app.use('/api/revenue', revenueRoutes);
+app.use('/api/payrolls', payrollRoutes);
 app.use('/api/payroll', payrollRoutes);
+app.use('/api/payroll-adjustments', payrollAdjustmentRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 

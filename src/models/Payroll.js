@@ -7,6 +7,11 @@ const payrollSchema = new mongoose.Schema(
       ref: 'Employee',
       required: true,
     },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     branchId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Branch',
@@ -22,76 +27,48 @@ const payrollSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
-    hourlyRate: {
-      type: Number,
-      default: 0,
-    },
-    totalHours: {
-      type: Number,
-      default: 0,
-    },
-    totalWorkingDays: {
-      type: Number,
-      default: 0,
-    },
-    lateCount: {
-      type: Number,
-      default: 0,
-    },
-    lateMinutes: {
-      type: Number,
-      default: 0,
-    },
-    baseSalary: {
-      type: Number,
-      default: 0,
-    },
-    totalPenalty: {
-      type: Number,
-      default: 0,
-    },
-    fixedDeduction: {
-      type: Number,
-      default: 0,
-    },
-    lateDeduction: {
-      type: Number,
-      default: 0,
-    },
-    heldSalary: {
-      type: Number,
-      default: 0,
-    },
-    nextPeriodSalary: {
-      type: Number,
-      default: 0,
-    },
-    finalSalary: {
-      type: Number,
-      default: 0,
-    },
-    paymentStatus: {
+    employeeCode: { type: String, default: '' },
+    fullName: { type: String, default: '' },
+    phone: { type: String, default: null },
+    email: { type: String, default: null },
+    position: { type: String, default: '' },
+    branchName: { type: String, default: '' },
+    hourlyRateSnapshot: { type: Number, default: 0 },
+    totalHours: { type: Number, default: 0 },
+    workingDays: { type: Number, default: 0 },
+    completedDays: { type: Number, default: 0 },
+    lateCount: { type: Number, default: 0 },
+    lateMinutes: { type: Number, default: 0 },
+    missingCheckoutDays: { type: Number, default: 0 },
+    attendanceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Attendance' }],
+    baseSalary: { type: Number, default: 0 },
+    heldCurrentAmount: { type: Number, default: 0 },
+    carryInHeldAmount: { type: Number, default: 0 },
+    totalPenalty: { type: Number, default: 0 },
+    totalFixedDeduction: { type: Number, default: 0 },
+    totalOtherDeduction: { type: Number, default: 0 },
+    totalBonus: { type: Number, default: 0 },
+    totalDeductions: { type: Number, default: 0 },
+    grossSalary: { type: Number, default: 0 },
+    payableAmount: { type: Number, default: 0 },
+    status: {
       type: String,
-      enum: ['draft', 'calculated', 'closed', 'paid'],
+      enum: ['draft', 'confirmed', 'paid'],
       default: 'draft',
     },
-    paidDate: {
-      type: Date,
-      default: null,
-    },
-    note: {
-      type: String,
-      default: null,
-    },
+    calculatedAt: { type: Date, default: null },
+    confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    confirmedAt: { type: Date, default: null },
+    paidBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    paidAt: { type: Date, default: null },
+    payDate: { type: Date, default: null },
+    note: { type: String, default: null },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-// Compound index: one payroll per employee per month
 payrollSchema.index({ employeeId: 1, month: 1, year: 1 }, { unique: true });
 payrollSchema.index({ branchId: 1, month: 1, year: 1 });
-payrollSchema.index({ paymentStatus: 1 });
+payrollSchema.index({ status: 1 });
 
 export default mongoose.model('Payroll', payrollSchema);
