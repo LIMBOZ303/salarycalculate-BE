@@ -6,7 +6,7 @@
 const BASE_URL = process.env.BASE_URL || 'http://localhost:5000';
 const TS = Date.now();
 
-const REVENUE_DATE = '2026-05-29';
+const REVENUE_DATE = '2026-06-01';
 
 let failed = 0;
 
@@ -212,7 +212,7 @@ async function main() {
   await runTest('6. Admin GET monthly summary', async () => {
     const res = await request(
       'GET',
-      '/api/revenues/summary/monthly?month=5&year=2026',
+      '/api/revenues/summary/monthly?month=6&year=2026',
       null,
       ADMIN_TOKEN
     );
@@ -220,6 +220,36 @@ async function main() {
     assert(res.body?.data?.totalRevenue >= 1500000, 'totalRevenue >= 1500000', res);
     assert(Array.isArray(res.body?.data?.byBranch), 'byBranch is array', res);
     assert(Array.isArray(res.body?.data?.byDay), 'byDay is array', res);
+    const byDay = res.body?.data?.byDay || [];
+    assert(
+      byDay.some((d) => d.dateKey === REVENUE_DATE),
+      'monthly summary byDay should contain dateKey 2026-06-01',
+      res
+    );
+  });
+
+  await runTest('6b. Month filter should not shift timezone', async () => {
+    const june = await request(
+      'GET',
+      '/api/revenues?month=6&year=2026',
+      null,
+      ADMIN_TOKEN
+    );
+    assert(june.status === 200, 'june list status 200', june);
+    const juneRevenues = june.body?.data?.revenues || [];
+    const foundInJune = juneRevenues.some((r) => sameId(pickId(r), REVENUE_ID));
+    assert(foundInJune, 'created revenue must appear in month 6', june);
+
+    const may = await request(
+      'GET',
+      '/api/revenues?month=5&year=2026',
+      null,
+      ADMIN_TOKEN
+    );
+    assert(may.status === 200, 'may list status 200', may);
+    const mayRevenues = may.body?.data?.revenues || [];
+    const foundInMay = mayRevenues.some((r) => sameId(pickId(r), REVENUE_ID));
+    assert(!foundInMay, 'created revenue must not appear in month 5', may);
   });
 
   await runTest('7. Admin confirm revenue', async () => {

@@ -3,10 +3,10 @@ import Revenue from '../models/Revenue.js';
 import Branch from '../models/Branch.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import {
-  normalizeDateOnly,
-  getDayRange,
-  getMonthRange,
-  getQuarterRange,
+  toDateKey,
+  getMonthDateKeyRange,
+  getQuarterDateKeyRange,
+  getYearDateKeyRange,
 } from '../utils/dateRange.js';
 
 const POPULATE_FIELDS = [
@@ -14,6 +14,44 @@ const POPULATE_FIELDS = [
   { path: 'createdBy', select: 'fullName email' },
   { path: 'updatedBy', select: 'fullName email' },
 ];
+
+const toStoredDate = (dateKey) => new Date(`${dateKey}T12:00:00.000Z`);
+
+const backfillMissingDateKeys = async () => {
+  await Revenue.updateMany(
+    { $or: [{ dateKey: { $exists: false } }, { dateKey: null }, { dateKey: '' }] },
+    [
+      {
+        $set: {
+          dateKey: {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$date',
+              timezone: 'UTC',
+            },
+          },
+        },
+      },
+      {
+        $set: {
+          date: {
+            $dateFromString: {
+              dateString: { $concat: ['$dateKey', 'T12:00:00.000Z'] },
+            },
+          },
+        },
+      },
+    ]
+  );
+};
+
+const backfillDateKeyIfMissing = async (revenueDoc) => {
+  if (!revenueDoc || revenueDoc.dateKey) return;
+  const dateKey = toDateKey(revenueDoc.date);
+  revenueDoc.dateKey = dateKey;
+  revenueDoc.date = toStoredDate(dateKey);
+  await revenueDoc.save();
+};
 
 const calculateAmount = (body) => {
   const hasBreakdown =
@@ -68,20 +106,17 @@ const buildListFilter = (req) => {
   }
 
   if (date) {
-    const { startDate, endDate } = getDayRange(date);
-    filter.date = { $gte: startDate, $lte: endDate };
+    const dateKey = toDateKey(date);
+    filter.dateKey = dateKey;
   } else if (month && year) {
-    const { startDate, endDate } = getMonthRange(month, year);
-    filter.date = { $gte: startDate, $lte: endDate };
+    const { startKey, endKey } = getMonthDateKeyRange(month, year);
+    filter.dateKey = { $gte: startKey, $lte: endKey };
   } else if (quarter && year) {
-    const { startDate, endDate } = getQuarterRange(quarter, year);
-    filter.date = { $gte: startDate, $lte: endDate };
+    const { startKey, endKey } = getQuarterDateKeyRange(quarter, year);
+    filter.dateKey = { $gte: startKey, $lte: endKey };
   } else if (year) {
-    const y = parseInt(year, 10);
-    filter.date = {
-      $gte: new Date(y, 0, 1),
-      $lte: new Date(y, 11, 31, 23, 59, 59, 999),
-    };
+    const { startKey, endKey } = getYearDateKeyRange(year);
+    filter.dateKey = { $gte: startKey, $lte: endKey };
   }
 
   if (status) {
@@ -115,11 +150,13 @@ const canAccessRevenue = (req, revenue) => {
 
 export const getRevenues = async (req, res) => {
   try {
+    await backfillMissingDateKeys();
     const filter = buildListFilter(req);
     const revenues = await Revenue.find(filter)
       .populate(POPULATE_FIELDS)
-      .sort({ date: -1 });
+      .sort({ dateKey: -1, createdAt: -1 });
 
+    await Promise.all(revenues.map((item) => backfillDateKeyIfMissing(item)));
     return successResponse(res, { revenues }, 'Lấy danh sách doanh thu thành công');
   } catch (error) {
     return errorResponse(res, 'Lấy danh sách doanh thu thất bại', 500, error.message);
@@ -137,6 +174,7 @@ export const getRevenueById = async (req, res) => {
       return errorResponse(res, 'Bạn không có quyền xem doanh thu này', 403, 'Forbidden');
     }
 
+    await backfillDateKeyIfMissing(revenue);
     return successResponse(res, { revenue }, 'Lấy doanh thu thành công');
   } catch (error) {
     return errorResponse(res, 'Lấy doanh thu thất bại', 500, error.message);
@@ -160,9 +198,9 @@ export const createRevenue = async (req, res) => {
       return errorResponse(res, 'Chi nhánh không tồn tại', 404, 'Branch not found');
     }
 
-    let normalizedDate;
+    let dateKey;
     try {
-      normalizedDate = normalizeDateOnly(date);
+      dateKey = toDateKey(date);
     } catch {
       return errorResponse(res, 'Ngày không hợp lệ', 400, 'Invalid date');
     }
@@ -170,7 +208,8 @@ export const createRevenue = async (req, res) => {
     const amount = calculateAmount(req.body);
     const payload = {
       branchId: branchResult.branchId,
-      date: normalizedDate,
+      dateKey,
+      date: toStoredDate(dateKey),
       amount,
       cashAmount: Math.max(0, Number(req.body.cashAmount) || 0),
       transferAmount: Math.max(0, Number(req.body.transferAmount) || 0),
@@ -186,7 +225,7 @@ export const createRevenue = async (req, res) => {
 
     const existing = await Revenue.findOne({
       branchId: branchResult.branchId,
-      date: normalizedDate,
+      dateKey,
     });
 
     let revenue;
@@ -268,7 +307,8 @@ export const updateRevenue = async (req, res) => {
 
     if (updatable.date) {
       try {
-        updatable.date = normalizeDateOnly(updatable.date);
+        updatable.dateKey = toDateKey(updatable.date);
+        updatable.date = toStoredDate(updatable.dateKey);
       } catch {
         return errorResponse(res, 'Ngày không hợp lệ', 400, 'Invalid date');
       }
@@ -348,13 +388,14 @@ export const confirmRevenue = async (req, res) => {
 
 export const getMonthlySummary = async (req, res) => {
   try {
+    await backfillMissingDateKeys();
     const month = parseInt(req.query.month, 10) || new Date().getMonth() + 1;
     const year = parseInt(req.query.year, 10) || new Date().getFullYear();
     const { branchId } = req.query;
 
-    const { startDate, endDate } = getMonthRange(month, year);
+    const { startKey, endKey } = getMonthDateKeyRange(month, year);
     const match = {
-      date: { $gte: startDate, $lte: endDate },
+      dateKey: { $gte: startKey, $lte: endKey },
       ...buildScopeFilter(req, branchId),
     };
 
@@ -413,7 +454,7 @@ export const getMonthlySummary = async (req, res) => {
         { $match: match },
         {
           $group: {
-            _id: '$date',
+            _id: '$dateKey',
             totalRevenue: { $sum: '$amount' },
             totalCash: { $sum: '$cashAmount' },
             totalTransfer: { $sum: '$transferAmount' },
@@ -424,7 +465,7 @@ export const getMonthlySummary = async (req, res) => {
         { $sort: { _id: 1 } },
         {
           $project: {
-            date: '$_id',
+            dateKey: '$_id',
             totalRevenue: 1,
             totalCash: 1,
             totalTransfer: 1,
@@ -470,13 +511,14 @@ export const getMonthlySummary = async (req, res) => {
 
 export const getQuarterlySummary = async (req, res) => {
   try {
+    await backfillMissingDateKeys();
     const quarter = parseInt(req.query.quarter, 10) || Math.ceil((new Date().getMonth() + 1) / 3);
     const year = parseInt(req.query.year, 10) || new Date().getFullYear();
     const { branchId } = req.query;
 
-    const { startDate, endDate } = getQuarterRange(quarter, year);
+    const { startKey, endKey } = getQuarterDateKeyRange(quarter, year);
     const match = {
-      date: { $gte: startDate, $lte: endDate },
+      dateKey: { $gte: startKey, $lte: endKey },
       ...buildScopeFilter(req, branchId),
     };
 
@@ -495,7 +537,7 @@ export const getQuarterlySummary = async (req, res) => {
         { $match: match },
         {
           $group: {
-            _id: { $month: '$date' },
+            _id: { $substr: ['$dateKey', 0, 7] },
             totalRevenue: { $sum: '$amount' },
             totalOrders: { $sum: '$orderCount' },
           },

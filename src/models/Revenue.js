@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { normalizeDateOnly } from '../utils/dateRange.js';
+import { toDateKey } from '../utils/dateRange.js';
 
 const revenueSchema = new mongoose.Schema(
   {
@@ -11,6 +11,10 @@ const revenueSchema = new mongoose.Schema(
     date: {
       type: Date,
       required: [true, 'Ngày là bắt buộc'],
+    },
+    dateKey: {
+      type: String,
+      required: [true, 'Ngày (dateKey) là bắt buộc'],
     },
     amount: {
       type: Number,
@@ -62,12 +66,19 @@ const revenueSchema = new mongoose.Schema(
   }
 );
 
-revenueSchema.index({ branchId: 1, date: 1 }, { unique: true });
+revenueSchema.index({ branchId: 1, dateKey: 1 }, { unique: true });
+revenueSchema.index({ branchId: 1, dateKey: 1 });
+revenueSchema.index({ dateKey: 1 });
 revenueSchema.index({ date: 1 });
 
 revenueSchema.pre('save', function (next) {
-  if (this.date) {
-    this.date = normalizeDateOnly(this.date);
+  // Backfill / normalize business date
+  if (!this.dateKey && this.date) {
+    this.dateKey = toDateKey(this.date);
+  }
+  if (this.dateKey) {
+    // Store at noon UTC to avoid timezone shifting across days/months
+    this.date = new Date(`${this.dateKey}T12:00:00.000Z`);
   }
   next();
 });
