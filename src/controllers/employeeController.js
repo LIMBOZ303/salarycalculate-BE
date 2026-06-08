@@ -4,6 +4,18 @@ import Branch from '../models/Branch.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { stripProtectedFields, hasProtectedFields } from '../utils/stripProtectedFields.js';
 
+const attachAvatarUrl = (employee, avatarUrl = '') => {
+  const obj = employee.toObject ? employee.toObject() : { ...employee };
+  obj.avatarUrl = avatarUrl || '';
+  return obj;
+};
+
+const resolveUserAvatarUrl = async (userId) => {
+  if (!userId) return '';
+  const user = await User.findById(userId).select('avatarUrl');
+  return user?.avatarUrl || '';
+};
+
 export const getEmployees = async (req, res) => {
   try {
     if (req.user.role === 'employee') {
@@ -24,12 +36,20 @@ export const getEmployees = async (req, res) => {
     if (req.query.status) filter.status = req.query.status;
 
     const employees = await Employee.find(filter)
-      .populate('userId', 'fullName email phone role status avatar')
+      .populate('userId', 'fullName email phone role status avatar avatarUrl')
       .populate('branchId', 'name address phone')
       .populate('shiftId', 'name startTime endTime')
       .sort({ createdAt: -1 });
 
-    return successResponse(res, { employees }, 'Lấy danh sách nhân viên thành công');
+    const employeesWithAvatar = employees.map((emp) =>
+      attachAvatarUrl(emp, emp.userId?.avatarUrl || '')
+    );
+
+    return successResponse(
+      res,
+      { employees: employeesWithAvatar },
+      'Lấy danh sách nhân viên thành công'
+    );
   } catch (error) {
     return errorResponse(res, 'Lấy danh sách nhân viên thất bại', 500, error.message);
   }
@@ -38,7 +58,7 @@ export const getEmployees = async (req, res) => {
 export const getEmployeeById = async (req, res) => {
   try {
     const employee = await Employee.findById(req.params.id)
-      .populate('userId', 'fullName email phone role status avatar')
+      .populate('userId', 'fullName email phone role status avatar avatarUrl')
       .populate('branchId', 'name address phone')
       .populate('shiftId', 'name startTime endTime')
       .populate('approvedBy', 'fullName email');
@@ -62,7 +82,12 @@ export const getEmployeeById = async (req, res) => {
       }
     }
 
-    return successResponse(res, { employee }, 'Lấy thông tin nhân viên thành công');
+    const employeeWithAvatar = attachAvatarUrl(
+      employee,
+      employee.userId?.avatarUrl || ''
+    );
+
+    return successResponse(res, { employee: employeeWithAvatar }, 'Lấy thông tin nhân viên thành công');
   } catch (error) {
     return errorResponse(res, 'Lấy thông tin nhân viên thất bại', 500, error.message);
   }
@@ -79,7 +104,10 @@ export const getMeEmployee = async (req, res) => {
       return errorResponse(res, 'Chưa có hồ sơ nhân sự', 404, 'Employee profile not found');
     }
 
-    return successResponse(res, { employee }, 'Lấy thông tin nhân sự thành công');
+    const avatarUrl = await resolveUserAvatarUrl(req.user._id);
+    const employeeWithAvatar = attachAvatarUrl(employee, avatarUrl);
+
+    return successResponse(res, { employee: employeeWithAvatar }, 'Lấy thông tin nhân sự thành công');
   } catch (error) {
     return errorResponse(res, 'Lấy thông tin nhân sự thất bại', 500, error.message);
   }

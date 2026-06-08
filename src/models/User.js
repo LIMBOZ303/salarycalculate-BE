@@ -44,6 +44,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    avatarUrl: {
+      type: String,
+      default: '',
+    },
+    avatarPublicId: {
+      type: String,
+      default: '',
+    },
     roleAssignedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

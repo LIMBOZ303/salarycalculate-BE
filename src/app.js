@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import config from './config/index.js';
 import errorHandler from './middleware/errorHandler.js';
 import authRoutes from './routes/authRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 import adminUserRoutes from './routes/adminUserRoutes.js';
 import employeeRoutes from './routes/employeeRoutes.js';
 import branchRoutes from './routes/branchRoutes.js';
@@ -56,6 +57,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/admin', adminUserRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/branches', branchRoutes);
