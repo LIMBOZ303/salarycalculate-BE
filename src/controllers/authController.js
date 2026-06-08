@@ -142,6 +142,7 @@ export const login = async (req, res) => {
           status: user.status,
           branchId: user.branchId,
           avatar: user.avatar,
+          avatarUrl: user.avatarUrl || '',
         },
       },
     });

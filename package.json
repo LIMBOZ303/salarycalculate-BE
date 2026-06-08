@@ -14,13 +14,21 @@
     "test:phase3": "node scripts/testPhase3AttendanceFlow.js",
     "test:phase4": "node scripts/testPhase4RevenueFlow.js",
     "test:phase5": "node scripts/testPhase5PayrollFlow.js",
+    "test:avatar": "node scripts/testAvatarFlow.js",
     "fix:revenue-date-keys": "node scripts/fixRevenueDateKeys.js"
   },
-  "keywords": ["hr", "attendance", "payroll", "revenue", "multi-branch"],
+  "keywords": [
+    "hr",
+    "attendance",
+    "payroll",
+    "revenue",
+    "multi-branch"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.10.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.0",
@@ -30,6 +38,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.7.0",
     "morgan": "^1.10.0",
+    "multer": "^2.1.1",
     "pdfkit": "^0.15.0"
   },
   "devDependencies": {
