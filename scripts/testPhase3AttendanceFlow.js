@@ -42,7 +42,9 @@ const logFail = (msg, res) => {
 
 const assert = (cond, msg, res) => (cond ? logPass(msg) : logFail(msg, res));
 
-async function request(method, path, body = null, token = null) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function request(method, path, body = null, token = null, retries = 2) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -56,6 +58,12 @@ async function request(method, path, body = null, token = null) {
       json = await res.json();
     } catch {
       json = null;
+    }
+    // Auto-retry on 429 rate limit
+    if (res.status === 429 && retries > 0) {
+      console.log(`  [rate-limit] 429 on ${path}, retrying in 2s...`);
+      await sleep(2000);
+      return request(method, path, body, token, retries - 1);
     }
     return { status: res.status, body: json, ok: true };
   } catch (error) {

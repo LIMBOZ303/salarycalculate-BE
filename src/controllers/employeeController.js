@@ -1,6 +1,8 @@
 import Employee from '../models/Employee.js';
 import User from '../models/User.js';
 import Branch from '../models/Branch.js';
+import EmployeeBranchAssignment from '../models/EmployeeBranchAssignment.js';
+import EmployeeAlias from '../models/EmployeeAlias.js';
 import { successResponse, errorResponse } from '../utils/response.js';
 import { stripProtectedFields, hasProtectedFields } from '../utils/stripProtectedFields.js';
 
@@ -87,6 +89,15 @@ export const getEmployeeById = async (req, res) => {
       employee.userId?.avatarUrl || ''
     );
 
+    // Thêm assignments và aliases nếu có (không phá cấu trúc cũ)
+    const [assignments, aliases] = await Promise.all([
+      EmployeeBranchAssignment.find({ employeeId: employee._id, status: 'active' })
+        .populate('branchId', 'name address isActive').lean(),
+      EmployeeAlias.find({ employeeId: employee._id }).lean(),
+    ]);
+    employeeWithAvatar.assignments = assignments;
+    employeeWithAvatar.aliases = aliases;
+
     return successResponse(res, { employee: employeeWithAvatar }, 'Lấy thông tin nhân viên thành công');
   } catch (error) {
     return errorResponse(res, 'Lấy thông tin nhân viên thất bại', 500, error.message);
@@ -106,6 +117,15 @@ export const getMeEmployee = async (req, res) => {
 
     const avatarUrl = await resolveUserAvatarUrl(req.user._id);
     const employeeWithAvatar = attachAvatarUrl(employee, avatarUrl);
+
+    // Thêm assignments và aliases (không phá cấu trúc cũ)
+    const [assignments, aliases] = await Promise.all([
+      EmployeeBranchAssignment.find({ employeeId: employee._id, status: 'active' })
+        .populate('branchId', 'name address isActive latitude longitude').lean(),
+      EmployeeAlias.find({ employeeId: employee._id }).lean(),
+    ]);
+    employeeWithAvatar.assignments = assignments;
+    employeeWithAvatar.aliases = aliases;
 
     return successResponse(res, { employee: employeeWithAvatar }, 'Lấy thông tin nhân sự thành công');
   } catch (error) {

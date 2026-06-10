@@ -17,6 +17,8 @@ import payrollRoutes from './routes/payrollRoutes.js';
 import payrollAdjustmentRoutes from './routes/payrollAdjustmentRoutes.js';
 import reportRoutes from './routes/report.js';
 import auditLogRoutes from './routes/auditLog.js';
+import employeeBranchAssignmentRoutes from './routes/employeeBranchAssignmentRoutes.js';
+import employeeAliasRoutes from './routes/employeeAliasRoutes.js';
 
 const app = express();
 
@@ -70,6 +72,8 @@ app.use('/api/payroll', payrollRoutes);
 app.use('/api/payroll-adjustments', payrollAdjustmentRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
+app.use('/api/employee-branch-assignments', employeeBranchAssignmentRoutes);
+app.use('/api/employee-aliases', employeeAliasRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

@@ -15,7 +15,9 @@
     "test:phase4": "node scripts/testPhase4RevenueFlow.js",
     "test:phase5": "node scripts/testPhase5PayrollFlow.js",
     "test:avatar": "node scripts/testAvatarFlow.js",
-    "fix:revenue-date-keys": "node scripts/fixRevenueDateKeys.js"
+    "fix:revenue-date-keys": "node scripts/fixRevenueDateKeys.js",
+    "migrate:employee-branch-assignments": "node scripts/migrateEmployeeBranchAssignments.js",
+    "test:phase6": "node scripts/testPhase6AssignmentFlow.js"
   },
   "keywords": [
     "hr",
